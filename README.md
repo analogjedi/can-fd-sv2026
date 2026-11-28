@@ -1,6 +1,6 @@
 # SystemVerilog CAN FD controller for the Cmod S7
 
-An original single-clock RTL controller for Classical CAN and ISO CAN FD, with a Cmod S7-25 Rev B board top and an onboard USB UART interface for bench frames. See the [offline progress dashboard](dashboard.html) for requirement-level evidence and the [board guide](BOARD.md) for implementation, wiring, and interoperability checks.
+An original single-clock RTL controller for Classical CAN and ISO CAN FD, with a Cmod S7-25 Rev B board top and an onboard USB UART interface for bench frames. The [offline progress dashboard](dashboard.html) shows which protocol behaviors have passing tests and what still needs review against ISO 11898-1. The [specification references](SPEC_REFERENCES.md) identify the design target, conformance test plan and sources behind the simulations. See the [board guide](BOARD.md) for implementation, wiring and interoperability checks.
 
 ## Ubuntu handoff
 

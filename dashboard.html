@@ -6,48 +6,115 @@ main{max-width:1140px;margin:auto;padding:clamp(20px,5vw,76px)}header{border-top
 header p,small,th{color:var(--muted)}h2{letter-spacing:-.04em;margin:32px 0 8px}p{max-width:78ch}a{color:var(--accent)}nav{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}select{padding:8px;background:white;border:1px solid var(--line);border-radius:4px;font:inherit}
 table{border-collapse:collapse;width:100%}td,th{padding:12px 8px 12px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}th{font-size:13px}td:first-child{font-weight:650}td[data-stage="Failed"]{color:#9d302c}td:nth-child(2){white-space:nowrap;color:var(--accent);font:600 14px/1.6 ui-monospace,monospace}.scroll{overflow-x:auto}footer{margin-top:36px;border-top:2px solid var(--ink);padding-top:12px}
 @media(max-width:600px){td,th{padding:8px 5px;font-size:14px}td:nth-child(2){white-space:normal;font-size:12px}}@media print{nav{display:none}}
+
+main{max-width:1280px}#totals{font-weight:650;font-size:1.15rem;max-width:none;margin-bottom:4px}
+#coverage-guide{margin-top:4px}nav{margin:1.25rem 0 .5rem}nav label{display:inline-flex;align-items:center;gap:.5rem}
+.coverage-table{min-width:760px}.coverage-table th:first-child{width:20%}.coverage-table th:nth-child(2){width:13%}.coverage-table th:nth-child(3){width:33%}
+.coverage-table td:nth-child(2){color:var(--muted);white-space:normal}.coverage-table td[data-stage="Simulated"],.coverage-table td[data-stage="Routed"],.coverage-table td[data-stage="Bench tested"]{color:var(--accent)}
+.coverage-table td[data-stage="Test gap"],.review-status{color:#784917}.coverage-table td[data-stage="Failed"]{color:#9d302c}
+.review-status{display:block;font-weight:650}.suite-links{display:block;margin-top:.4rem}.suite-links a{margin-right:.6rem}
+@media print{.coverage-table{min-width:0}.scroll{overflow:visible}}
 </style><main><header><small>DIGILENT CMOD S7-25 &nbsp; / &nbsp; SYSTEMVERILOG</small><h1>CAN FD controller</h1>
 <p id="summary">The current bench profile uses 500 kbit/s arbitration and 2 Mbit/s data.</p></header>
-<h2>Requirements coverage</h2><p id="totals"></p><nav><label for="stage">Evidence stage</label><select id="stage"><option>All stages</option></select><small id="count" aria-live="polite"></small></nav>
-<div class="scroll"><table><thead><tr><th>Requirement</th><th>Stage</th><th>Evidence or next check</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h2>Requirements coverage</h2>
+<p id="totals" aria-live="polite"></p>
+<p id="coverage-guide">A passing simulation covers the cases listed in its row. ISO review compares those cases and the RTL with the applicable clauses of ISO 11898-1:2024, option 3. The table tracks engineering behaviors. A full inventory of applicable clauses is still pending. <a href="SPEC_REFERENCES.md">Specification references</a></p>
+<nav aria-label="Coverage filters">
+  <label>Scope <select id="scope"><option value="all">All requirements</option><option value="protocol">Protocol only</option><option value="project">Project only</option></select></label>
+  <label>Evidence <select id="stage"><option>All stages</option></select></label>
+  <small id="count" aria-live="polite"></small>
+</nav>
+<div class="scroll"><table class="coverage-table"><thead><tr><th scope="col">Requirement</th><th scope="col">Evidence stage</th><th scope="col">Evidence and scope</th><th scope="col">ISO 11898-1 review</th></tr></thead><tbody id="rows"></tbody></table></div>
 <h2>Ubuntu build and bench evidence</h2>
 <label for="reports">Open <code>routed.json</code> and the two-node bench JSON to compare bitstream hashes.</label>
 <p><input type="file" id="reports" accept=".json" multiple></p><p id="hardware" aria-live="polite">Awaiting hardware reports.</p>
 <h2>Simulation evidence</h2><small id="stamp"></small><ul id="suites"></ul><h2>Milestones</h2><ol id="history"><li>2026-11-28 · Standalone project initialized. Mac simulations use one job. Vivado runs on Ubuntu.</li><li>Original TX and RX checked against independent serialized frames. Two-node bus and fault injection regressions added.</li><li>Cmod S7 constraints, USB UART client and Ubuntu build script prepared. Bench hardware selection pending.</li><li>Ubuntu preflight checked Rev B pin directions and corrected the Vivado fanout query against AMD UG835. Routing and timing await a real tool run.</li><li>Added a two-node SocketCAN acceptance run and bitstream hash matching for Ubuntu reports.</li></ol>
 <footer><small>Scope covers the controller, FPGA bench interface and generic frame exchange. Motor commands depend on the selected drive.</small></footer>
 </main><script src="test-results.js"></script><script>
-const coverage = [
-  ["Classical and FD transmit", "96 independent serialized frames", "test/tb_wire_vectors.sv", ["wire"]],
-  ["Classical and FD receive", "All DLCs and injected CRC, stuffing and EOF faults", "test/test_rx.py", ["wire", "parser"]],
-  ["Bit timing and synchronization", "Early/late edges, jump width and BRS transitions", "test/tb_canfd_timing.sv", ["timing", "bus"]],
-  ["Transmitter delay compensation", "Measured loop delay, delayed bit monitoring and uncompensated control", "test/tb_canfd_tdc.sv", ["tdc", "long_loop", "uncompensated"]],
-  ["FD ACK timing window", "11 independently timed TX-pin cases for late, overlapping and missing acknowledgments", "test/tb_ack_window.sv", ["ack_window"]],
-  ["Arbitration and retransmission", "Simultaneous TX, arbitration loss, priority and automatic retry", "test/test_bus.sv", ["bus", "edges"]],
-  ["Fault confinement and recovery", "Passive ACK exception, forced bit errors and bus-off recovery in both formats", "test/tb_confinement.sv", ["confinement", "confinement_fd", "edges"]],
-  ["RX mailbox and backpressure", "Overrun preserves the unread frame and bus acknowledgment", "test/test_bus.sv", ["bus"]],
-  ["Cmod USB UART interface", "64-byte UART requests and replies, busy and CRC rejection", "board/tb_bench_bridge.sv", ["uart"]],
-  ["Cmod board integration", "Actual top-level RTL exchanges frames over UART and CAN with modeled clock primitives", "test/tb_cmod_end_to_end.sv", ["board"]],
-  ["ISO conformance", "Review against the normative specification and run independent conformance tests."],
-  ["FPGA timing and fit", "Record routed setup/hold slack, resource counts, DRC and bitstream revision on Ubuntu.", "board/build.tcl"],
-  ["Physical CAN FD interoperability", "Run 56 paced, bidirectional SocketCAN exchanges on an isolated two-node bus.", "BOARD.md"],
-  ["Motor-drive command exchange", "Select a drive and confirm command mapping and bench limits."]
-];
 const report = window.canfdResults;
+
 function stageFor(tests) {
-  if (!tests) return "Pending";
-  const states = tests.map(key => report?.suites[key]?.status);
+  const states = tests.map(key => report?.suites?.[key]?.status);
   if (states.includes("Failed")) return "Failed";
-  return states.every(state => state === "Passed") ? "Simulated" : "Implemented";
+  return states.every(state => state === "Passed") ? "Simulated" : "Awaiting results";
 }
-const records = coverage.map(([requirement, note, path, tests]) => ({
-  requirement, note, path, stage: stageFor(tests)
-}));
+
+function protocol(requirement, tests, note, path, nextCheck) {
+  return {requirement, note, path, tests, stage: tests.length ? stageFor(tests) : "Test gap",
+    review: {status: "Open", nextCheck}};
+}
+
+function project(requirement, note, path, tests = []) {
+  return {requirement, note, path, tests, stage: tests.length ? stageFor(tests) : "Pending"};
+}
+
+const records = [
+  protocol("Frame formats, identifiers and DLC", ["wire", "parser", "bus"],
+    "96 independent serialized frames check TX and RX. The 202 receiver vectors cover both identifier widths, all 16 DLC values and Classical remote frames.",
+    "test/tb_wire_vectors.sv",
+    "Trace the base and extended layouts, Classical DLC values above 8, FD payload lengths and ESI generation in each fault state."),
+  protocol("CRC-15, CRC-17 and CRC-21", ["wire", "parser", "confinement", "confinement_fd"],
+    "An independent polynomial calculation covers the FD width change from 16 to 20 bytes. Corrupted CRCs exercise rejection and ACK suppression.",
+    "test/test_rx.py",
+    "Check polynomial initialization, the first and last covered bits, stuff-bit inclusion and when each format signals a CRC error."),
+  protocol("Dynamic stuffing and FD stuff count", ["wire", "parser"],
+    "Receiver vectors inject a dynamic stuff error, invert the first fixed stuff bit and flip stuff-count parity while recomputing the CRC.",
+    "test/test_rx.py",
+    "Trace the stuffing boundary and modulo-eight encoding. Inject a wrong Gray count with valid parity and CRC, and corrupt a later fixed stuff bit."),
+  protocol("Bit timing and bit-rate switching", ["timing", "bus"],
+    "Early, late and coincident edges exercise resynchronization and synchronization jump width. Tests cover switching rates at BRS and the CRC delimiter.",
+    "test/tb_canfd_timing.sv",
+    "Compare hard synchronization, jump-width limits and sample-point placement for normal frames and error returns at both rates."),
+  protocol("Transmitter delay compensation", ["tdc", "long_loop", "uncompensated"],
+    "Tests measure loop delay, check secondary sample alignment and inject a bit fault. A delayed two-node bus also runs with compensation disabled.",
+    "test/tb_canfd_tdc.sv",
+    "Check the measurement edge, eligible bits and secondary sample point for the implemented delay range and fallback behavior."),
+  protocol("Arbitration and automatic retry", ["bus", "edges"],
+    "Competing transmitters resolve priority and retry. A separate test injects a dominant level on a recessive arbitration stuff bit and checks the counters.",
+    "test/test_bus.sv",
+    "Check loss at IDE and RTR/RRS with matching base identifiers, including a node changing from transmitter to receiver."),
+  protocol("ACK slot and delimiter", ["ack_window", "edges"],
+    "Eleven TX-pin cases cover on-time, late, overlapping and missing ACKs, with Classical and FD limits. A receiver-side test disconnects its ACK drive.",
+    "test/tb_ack_window.sv",
+    "Compare the accepted FD ACK window and delimiter rules in each role. Inject a dominant ACK delimiter into a receiving node."),
+  protocol("Error detection and active signaling", ["parser", "ack_window", "confinement", "confinement_fd"],
+    "Injected CRC, stuffing and EOF faults exercise detection. Node tests check ACK suppression and active error flag timing for bad CRCs in both formats.",
+    "test/tb_confinement.sv",
+    "Trace bit, stuff, form, CRC and ACK errors to the first error-flag bit. Check dominant CRC delimiters and the data-to-nominal timing transition."),
+  protocol("Error counters and bus-off recovery", ["confinement", "confinement_fd", "edges"],
+    "Forced faults drive TEC through error-passive to bus-off. Tests check the passive no-ACK exception, REC during a prolonged flag, and recovery after 128 groups of 11 recessive bits.",
+    "test/tb_confinement.sv",
+    "Compare the tested thresholds and interrupted recessive sequences with the recovery rules. Trace counter-update exceptions and the earliest permitted transmission."),
+  protocol("Reserved bits and protocol exceptions", [],
+    "The bench profile disables protocol-exception handling. Targeted malformed reserved-bit vectors are missing.",
+    "rtl/canfd_rx.sv",
+    "Determine the required receiver response to recessive FD res, noncanonical RRS/SRR and extended Classical r0. Add a vector for each applicable rule."),
+  protocol("Overload flag and delimiter", [],
+    "The parser accepts a dominant seventh EOF bit and a node test covers a shared SOF on intermission bit three. Full-node overload signaling has no directed test.",
+    "test/tb_edges.sv",
+    "Check triggering at EOF, delimiter and intermission boundaries, overload flag and delimiter length, repeated flags and counter effects."),
+  protocol("Error-passive suspension and receive recovery", [],
+    "Passive no-ACK retries are exercised. Dedicated checks for interrupted passive flags, suspend timing and REC-driven return to error-active are missing.",
+    "test/tb_confinement.sv",
+    "Check how a dominant bit changes a passive flag and the no-ACK exception. Verify suspend duration and recovery after a successful reception."),
+  project("RX mailbox and backpressure", "Overrun preserves the unread frame and bus acknowledgment.", "test/test_bus.sv", ["bus"]),
+  project("Cmod USB UART interface", "64-byte UART requests and replies, busy and CRC rejection.", "board/tb_bench_bridge.sv", ["uart"]),
+  project("Cmod board integration", "The board top exchanges frames over UART and CAN with modeled clock primitives.", "test/tb_cmod_end_to_end.sv", ["board"]),
+  project("FPGA timing and fit", "Record routed setup/hold slack, resource counts, DRC and bitstream revision on Ubuntu.", "board/build.tcl"),
+  project("Physical CAN FD interoperability", "Run 56 paced, bidirectional SocketCAN exchanges on an isolated two-node bus.", "BOARD.md"),
+  project("Independent conformance testing", "Map the applicable ISO 16845-1 test cases and record independent results.", "SPEC_REFERENCES.md"),
+  project("Motor-drive command exchange", "Select a drive and confirm command mapping and bench limits.")
+];
+
 const byId = id => document.getElementById(id);
 function updateCounts() {
+  const areas = records.filter(record => record.review);
+  const passed = areas.filter(record => record.stage === "Simulated").length;
+  const gaps = areas.filter(record => record.stage === "Test gap").length;
+  const open = areas.filter(record => record.review.status === "Open").length;
+  byId("totals").textContent = areas.length + " protocol areas · " + passed + " with passing tests · " +
+    gaps + " without a direct test · " + open + " awaiting ISO review";
   const stages = [...new Set(records.map(record => record.stage))];
-  byId("totals").textContent = stages.map(stage =>
-    records.filter(record => record.stage === stage).length + " " + stage.toLowerCase()
-  ).join("  ·  ");
   const select = byId("stage");
   const previous = select.value;
   select.replaceChildren(new Option("All stages"));
@@ -59,6 +126,7 @@ byId("stamp").textContent = report
   : "Awaiting a local test run";
 for (const [name, result] of Object.entries(report?.suites || {})) {
   const item = document.createElement("li");
+  item.id = "suite-" + name;
   item.textContent = name + " · " + result.status + " · " +
     (result.evidence?.join(" / ") || result.output);
   byId("suites").append(item);
@@ -69,22 +137,47 @@ function render() {
   rows.replaceChildren();
   for (const record of records) {
     if (select.selectedIndex && record.stage !== select.value) continue;
+    const scope = record.review ? "protocol" : "project";
+    if (byId("scope").value !== "all" && scope !== byId("scope").value) continue;
     const row = rows.insertRow();
     row.insertCell().textContent = record.requirement;
     const status = row.insertCell();
     status.dataset.stage = record.stage;
     status.textContent = record.stage;
-    const cell = row.insertCell();
+
+    const evidence = row.insertCell();
+    evidence.textContent = record.note;
+    const links = document.createElement("small");
+    links.className = "suite-links";
     if (record.path) {
-      const link = document.createElement("a");
-      link.href = record.path;
-      link.textContent = record.note;
-      cell.append(link);
-    } else cell.textContent = record.note;
+      const source = document.createElement("a");
+      source.href = record.path;
+      source.textContent = record.path.split("/").pop();
+      links.append(source);
+    }
+    for (const key of record.tests) {
+      if (!report?.suites?.[key]) continue;
+      const suite = document.createElement("a");
+      suite.href = "#suite-" + key;
+      suite.textContent = key;
+      links.append(suite);
+    }
+    evidence.append(links);
+
+    const review = row.insertCell();
+    if (record.review) {
+      const label = document.createElement("strong");
+      label.className = "review-status";
+      label.textContent = record.review.status;
+      review.append(label, record.review.nextCheck);
+    } else {
+      review.textContent = "Project milestone";
+    }
   }
   byId("count").textContent = rows.rows.length + " of " + records.length + " requirements shown";
 }
 select.onchange = render;
+byId("scope").onchange = render;
 updateCounts();
 render();
 </script><script src="hardware-evidence.js"></script></html>
