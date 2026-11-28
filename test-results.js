@@ -1,6 +1,6 @@
 window.canfdResults = {
-  "utc": "2026-11-28T17:11:06+00:00",
-  "fingerprint": "cb61e4deff08fc870045bb990b432248a5516bf83a6ea9099399718543e9e600",
+  "utc": "2026-11-28T17:17:16+00:00",
+  "fingerprint": "235861e8889eee39cf949e5e74cfd4277c0412d8baca9ab12021c2b9d12e423c",
   "suites": {
     "wire": {
       "status": "Passed",
@@ -14,35 +14,35 @@ window.canfdResults = {
       "evidence": [
         "PASS RX parser: 221 bitstream vectors"
       ],
-      "seconds": 0.29
+      "seconds": 0.31
     },
     "bench_client": {
       "status": "Passed",
       "evidence": [
         "PASS offline SocketCAN client and synthetic peer checks"
       ],
-      "seconds": 0.26
+      "seconds": 0.28
     },
     "ack_window": {
       "status": "Passed",
       "evidence": [
         "PASS: pin-timed ACK, late/overlapping FD ACKs, Classical limits and active error flags"
       ],
-      "seconds": 0.24
+      "seconds": 0.23
     },
     "bus": {
       "status": "Passed",
       "evidence": [
         "PASS two-node arbitration/retry, 64-byte BRS, offset clocks, RX overrun and extended remote frame (TXD delay 42 ns)"
       ],
-      "seconds": 0.54
+      "seconds": 0.55
     },
     "long_loop": {
       "status": "Passed",
       "evidence": [
         "PASS two-node arbitration/retry, 64-byte BRS, offset clocks, RX overrun and extended remote frame (TXD delay 630 ns)"
       ],
-      "seconds": 0.54
+      "seconds": 0.53
     },
     "uncompensated": {
       "status": "Passed",
@@ -88,7 +88,7 @@ window.canfdResults = {
       "evidence": [
         "PASS RX-driven passive recovery, interrupted passive flags, no-ACK exception and eight-bit TX suspend"
       ],
-      "seconds": 0.72
+      "seconds": 0.73
     },
     "edges": {
       "status": "Passed",
@@ -109,7 +109,7 @@ window.canfdResults = {
       "evidence": [
         "PASS actual Cmod top, 115200-baud UART and two-node CAN FD in both directions; LEDs and reset TXD release"
       ],
-      "seconds": 10.44
+      "seconds": 15.33
     },
     "tdc_cutoff": {
       "status": "Passed",
@@ -128,7 +128,7 @@ window.canfdResults = {
     "uart": {
       "status": "Passed",
       "evidence": [
-        "PASS Cmod USB UART bridge and frame mailbox"
+        "PASS Cmod USB UART bridge, image identifier and frame mailbox"
       ],
       "seconds": 0.23
     }

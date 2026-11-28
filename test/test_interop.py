@@ -8,10 +8,12 @@ become entries in the hardware evidence archive.
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
 import socket
 import sys
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "board"))
 import interop
@@ -23,6 +25,7 @@ class SyntheticBoard:
         self.sent = []
         self.inbox = []
         self.tec = 0
+        self.image_id = None
 
     def send(self, frame):
         self.sent.append(frame)
@@ -36,7 +39,7 @@ class SyntheticBoard:
     def status(self):
         return dict(bus_off=False, error_passive=False, error_seen=False,
                     rx_overrun=False, tx_ready=True, rx_pending=bool(self.inbox),
-                    tx_done_seen=bool(self.sent), rec=0, tec=self.tec)
+                    tx_done_seen=bool(self.sent), rec=0, tec=self.tec, image_id=self.image_id)
 
 
 class SyntheticPeer:
@@ -114,6 +117,102 @@ class SocketCANLayout(unittest.TestCase):
             with self.subTest(datagram=packet.hex()):
                 with self.assertRaises((ValueError, RuntimeError)):
                     interop.decode_frame(packet)
+
+
+class ProgrammedImage(unittest.TestCase):
+    def test_status_decodes_little_endian_image_id(self):
+        reply = bytearray(74)
+        board = interop.Board(None)
+        board.request = Mock(return_value=reply)
+        self.assertIsNone(board.status()["image_id"])
+        reply[9:16] = bytes.fromhex("19 00 03 78 56 34 12")
+        status = board.status()
+        self.assertEqual((status["tec"], status["rec"], status["image_id"]), (25, 3, "12345678"))
+
+    def test_manifest_matches_the_selected_file(self):
+        digest = "ab" * 32
+        route = dict(schema="canfd-route-v1", part="xc7s25csga225-1", bitstream_sha256=digest)
+        with TemporaryDirectory() as work:
+            path = Path(work) / "routed.json"
+            path.write_text(json.dumps(route))
+            self.assertIsNone(interop.routed_image_id(path, digest))
+            route["image_id"] = "12345678"
+            path.write_text(json.dumps(route))
+            self.assertEqual(interop.routed_image_id(path, digest), "12345678")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                interop.routed_image_id(path, "11" * 32)
+            for bad in (None, "00000000", "123", "xyz01234"):
+                route["image_id"] = bad
+                path.write_text(json.dumps(route))
+                with self.assertRaisesRegex(ValueError, "image ID"):
+                    interop.routed_image_id(path, digest)
+
+    def test_image_mismatch_blocks_first_transmission(self):
+        for live in (None, "12435678"):
+            with self.subTest(live=live):
+                board = SyntheticBoard()
+                board.image_id = live
+                peer = SyntheticPeer(board)
+                report = {"checks": []}
+                with self.assertRaisesRegex(RuntimeError, "FPGA STATUS image ID"):
+                    interop.exercise(board, peer, report, expected_image_id="12345678")
+                self.assertEqual((board.sent, peer.sent, report["checks"]), ([], [], []))
+
+    def test_matching_tag_and_reconfiguration(self):
+        board = SyntheticBoard()
+        board.image_id = "12345678"
+        peer = SyntheticPeer(board)
+        report = {"checks": []}
+        interop.exercise(board, peer, report, expected_image_id=board.image_id)
+        self.assertTrue(all(r["status"]["image_id"] == board.image_id for r in report["checks"]))
+        self.assertEqual(report["status_after"]["image_id"], board.image_id)
+
+        def reconfigure():
+            board.image_id = "90abcdef"
+        report = {"checks": []}
+        with self.assertRaisesRegex(RuntimeError, "FPGA STATUS image ID"):
+            interop.exercise(board, peer, report, checkpoint=reconfigure, expected_image_id="12345678")
+        self.assertFalse(report["checks"][-1]["passed"])
+
+
+class SocketCANHealth(unittest.TestCase):
+    def test_quiet_accepts_legacy_timeout_and_propagates_socket_failure(self):
+        class LegacySocketTimeout(OSError):
+            pass
+
+        sock = Mock(spec=socket.socket)
+        peer = interop.Peer(sock)
+        # Through Python 3.9, socket.timeout was distinct from TimeoutError.
+        with patch.object(socket, "timeout", LegacySocketTimeout):
+            for error in (LegacySocketTimeout(), TimeoutError()):
+                sock.recvmsg.side_effect = error
+                peer.expect_quiet(0.02)
+            sock.recvmsg.side_effect = OSError("disconnected")
+            with self.assertRaisesRegex(OSError, "disconnected"):
+                peer.expect_quiet(0.02)
+
+    def test_optional_controller_counters(self):
+        counters = dict(restarts=3, bus_error=2, arbitration_lost=1, error_warning=4,
+                        error_passive=5, bus_off=6)
+        def snapshot(packets, xstats=None):
+            linkinfo = {"info_kind": "can", "info_data": {"state": "ERROR-ACTIVE"}}
+            if xstats is not None:
+                linkinfo["info_xstats"] = xstats
+            return {"linkinfo": linkinfo,
+                    "stats64": {d: dict(packets=packets, errors=0, dropped=0) for d in ("rx", "tx")}}
+
+        first = 39
+        last = first + len(interop.cases())
+        for optional in (None, {}, counters, {"bus_error": 2}):
+            interop.check_link_deltas(snapshot(first, optional), snapshot(last, optional))
+        for key, value in counters.items():
+            with self.subTest(counter=key):
+                with self.assertRaisesRegex(RuntimeError, key):
+                    interop.check_link_deltas(snapshot(first, counters),
+                                              snapshot(last, {**counters, key: value + 1}))
+        for missing in ({}, {"bus_error": 0}):
+            with self.assertRaisesRegex(RuntimeError, "bus_error"):
+                interop.check_link_deltas(snapshot(first, {"bus_error": 2}), snapshot(last, missing))
 
 
 class BenchAcceptance(unittest.TestCase):

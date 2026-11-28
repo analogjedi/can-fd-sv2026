@@ -28,6 +28,14 @@ module BUFG(input wire I, output wire O);
     assign O = I;
 endmodule
 
+// Static configuration-register model. Keep the value asymmetric to detect
+// byte swaps on the real UART link.
+module USR_ACCESSE2(output wire [31:0] DATA, output wire CFGCLK, DATAVALID);
+    assign DATA = 32'h27b4980d;
+    assign CFGCLK = 1'b0;
+    assign DATAVALID = 1'b0;
+endmodule
+
 module tb_cmod_end_to_end;
     localparam real UART_BIT_NS = 1e9 / 115200;
     localparam logic [28:0] PEER_ID = 29'h18da0012;
@@ -159,6 +167,10 @@ module tb_cmod_end_to_end;
         if (led !== 0 || host_rxd !== 1 || board_txd !== 1)
             $fatal(1,"Unexpected startup pins");
         for (int i = 0; i < 74; i = i + 1) request[i] = 0;
+        exchange(); // STATUS
+        if ({reply[12],reply[13],reply[14],reply[15]} !== 32'h0d98b427)
+            $fatal(1,"UART STATUS did not report the simulated FPGA image ID");
+
         request[1] = 1;
         request[3] = 6;
         request[4] = 9;
@@ -201,5 +213,5 @@ module tb_cmod_end_to_end;
         $display("PASS actual Cmod top, 115200-baud UART and two-node CAN FD in both directions; LEDs and reset TXD release");
         $finish;
     end
-    initial #40000000 $fatal(1,"Board end-to-end timeout received=%d completed=%d LEDs=%b",received,completed,led);
+    initial #50000000 $fatal(1,"Board end-to-end timeout received=%d completed=%d LEDs=%b",received,completed,led);
 endmodule

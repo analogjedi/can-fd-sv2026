@@ -13,7 +13,7 @@ cd build/canfd-cmod
 vivado -mode batch -source "$canfd_board_dir/build.tcl"
 ```
 
-The script targets **xc7s25csga225-1**, uses one Vivado worker thread, and runs synthesis, place, and route sequentially. It checks the worst constrained setup and hold slacks before writing `cmod_s7_canfd.bit`. Review `timing.rpt`, `check_timing.rpt`, `utilization.rpt`, `route.rpt`, and `drc.rpt`. The CAN and serial interfaces are asynchronous to the FPGA clock. The implementation reports cover the clocked FPGA paths. Bus sampling margin also depends on the transceiver, cable, and peer clock.
+The script targets **xc7s25csga225-1**, uses one Vivado worker thread, and runs synthesis, place, and route sequentially. It checks the worst constrained setup and hold slacks before writing `cmod_s7_canfd.bit`. The build embeds a random nonzero 32-bit image ID in the Spartan-7 user-access register and records it alongside the bitstream SHA-256 in `routed.json`. Review `timing.rpt`, `check_timing.rpt`, `utilization.rpt`, `route.rpt`, and `drc.rpt`. The CAN and serial interfaces are asynchronous to the FPGA clock. The implementation reports cover the clocked FPGA paths. Bus sampling margin also depends on the transceiver, cable, and peer clock.
 
 In Vivado Hardware Manager, open the Cmod's USB JTAG target, select the XC7S25, and use **Program Device** with the generated bitstream. Programming the volatile FPGA is sufficient for these tests. The 12 MHz oscillator on M9 feeds an MMCM generating 48 MHz for the controller and UART. The default CAN profile is 500 kbit/s nominal and 2 Mbit/s data. [Digilent master XDC](https://github.com/Digilent/digilent-xdc/blob/master/Cmod-S7-25-Master.xdc) · [Cmod S7 reference manual](https://digilent.com/reference/programmable-logic/cmod-s7/reference-manual)
 
@@ -70,9 +70,9 @@ python3 board/interop.py --tty /dev/ttyUSB1 --iface can0 \
   --output build/canfd-cmod/physical-results.json
 ```
 
-The runner sends 28 frames in each direction. Both identifier widths use Classical payload lengths 0 and 8 and FD lengths 0, 8, 12, 16, 20 and 64 with BRS on and off. Each case compares the received ID, format, BRS, length and bytes. The runner records mailbox status, error counters, peer link details, the operator-supplied hardware identities and the bitstream file SHA-256. A mismatch or timeout stops transmission and leaves a partial report. Use a new output filename for another run. The FPGA image identity depends on which file the operator programmed.
+The runner sends 28 frames in each direction. Both identifier widths use Classical payload lengths 0 and 8 and FD lengths 0, 8, 12, 16, 20 and 64 with BRS on and off. Each case compares the received ID, format, BRS, length and bytes. The runner records mailbox status, error counters, peer link details, the operator-supplied hardware identities and the bitstream file SHA-256. A mismatch or timeout stops transmission and leaves a partial report. Use a new output filename for another run. With the normal build-directory layout, the runner reads `routed.json` beside the selected bitstream. For a tagged build it checks the file SHA-256, compares the ID reported over UART before the first CAN request, and checks that ID again after each exchange and at completion. A mismatch fails the run. If the routed report was moved, pass `--routed /path/to/routed.json`. With an older image or when the manifest is unavailable, the report records the operator-selected bitstream and any available UART readback.
 
-After a successful Vivado build, `routed.json` sits beside the bitstream. It records the target, Vivado version, checkout, routed slacks and file digest. In `dashboard.html`, select this JSON and the bench JSON together. The dashboard associates the 56 exchanges with the routed file when their hashes match. Reports are read locally for the current page view. Preserve both JSON files with the timing and utilization reports for handoff.
+After a successful Vivado build, `routed.json` sits beside the bitstream. It records the target, Vivado version, checkout, routed slacks, image ID and file digest. In `dashboard.html`, select this JSON and the bench JSON together. For a tagged build, the dashboard requires both a matching bitstream hash and matching FPGA status IDs throughout the run to mark the 56 exchanges as bench tested. Earlier untagged reports retain their operator-identified result. Reports are read locally for the current page view. Preserve both JSON files with the timing and utilization reports for handoff.
 
 ## UART interface
 
@@ -89,7 +89,7 @@ The bundled `bench.py` needs Python 3 on Linux or macOS. Run `send --help` for e
 | 9–72 | Payload, first byte at offset 9, zero pad | Received payload, use only the indicated length |
 | 73 | CRC-8 over bytes 1–72 | Same CRC coverage |
 
-Status replies also report TEC in bytes 9–10 (least significant byte first) and REC in byte 11.
+Status replies also report TEC in bytes 9–10 (least significant byte first) and REC in byte 11. Bytes 12–15 hold the 32-bit image ID, least significant byte first. Zero means the image has no tag. Run `python3 board/bench.py /dev/ttyUSB1 status` to read the ID without requesting a CAN transmission. [AMD XAPP1232 on user-access register identification](https://docs.amd.com/api/khub/documents/11iI3ZKQ3Er2IVcsrtNzfQ/content)
 
 CRC-8 uses polynomial 0x07, initial value zero, MSB first, and final XOR zero. A partial request expires after 10 ms between bytes. After a host timeout during a send, check the peer capture before retrying. Only a successful receive transaction consumes a pending frame.
 

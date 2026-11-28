@@ -22,6 +22,11 @@ def crc8(data):
     return crc
 
 
+def status_image_id(reply):
+    value = int.from_bytes(reply[12:16], "little")
+    return f"{value:08x}" if value else None
+
+
 def make_request(args):
     body = bytearray(72)
     if args.command == "send":
@@ -113,7 +118,8 @@ def main():
     else:
         fields = ("bus_off", "error_passive", "error_seen", "rx_overrun", "tx_ready", "rx_pending", "tx_done_seen")
         flags = " ".join(f"{name}={(reply[2] >> i) & 1}" for i, name in enumerate(fields))
-        print(f"{flags} TEC={int.from_bytes(reply[9:11], 'little')} REC={reply[11]}")
+        image_id = status_image_id(reply) or "unavailable"
+        print(f"{flags} TEC={int.from_bytes(reply[9:11], 'little')} REC={reply[11]} image_id={image_id}")
 
 
 if __name__ == "__main__":

@@ -42,7 +42,11 @@ module cmod_s7_canfd (
         .clk, .rst, .rx(uart_rx), .rx_byte(in_byte), .rx_valid(byte_valid), .rx_error(byte_error),
         .tx(uart_tx), .tx_byte(out_byte), .tx_valid(send_valid), .tx_ready(send_ready)
     );
+    // AXSS is static for this image. Vivado sets its value at bitstream generation.
+    wire [31:0] image_id;
+    USR_ACCESSE2 image_tag (.DATA(image_id), .CFGCLK(), .DATAVALID());
     bench_bridge bridge (
+        .image_id,
         .clk, .rst, .byte_valid, .byte_error, .in_byte, .send_valid, .send_ready, .out_byte,
         .tx_valid, .tx_ready, .tx_id, .tx_ide, .tx_fdf, .tx_brs, .tx_rtr, .tx_dlc, .tx_data, .tx_done,
         .rx_valid, .rx_ready, .rx_id, .rx_ide, .rx_fdf, .rx_brs, .rx_rtr, .rx_esi, .rx_dlc, .rx_data,

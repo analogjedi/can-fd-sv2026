@@ -49,13 +49,26 @@ foreach delay_type {max min} {
         error "Routed $delay_type timing failed or has no constrained paths. See timing.rpt."
     }
 }
+# USR_ACCESSE2.DATA exposes this per-image value to the STATUS command.
+# Zero is reserved for legacy or untagged bitstreams.
+set random_source [open /dev/urandom r]
+fconfigure $random_source -translation binary
+set image_id 00000000
+while {$image_id eq "00000000"} {
+    if {[binary scan [read $random_source 4] H8 image_id] != 1} {
+        close $random_source
+        error "Could not read a 32-bit bitstream identifier from /dev/urandom"
+    }
+}
+close $random_source
+set_property BITSTREAM.CONFIG.USR_ACCESS 0x${image_id} [current_design]
 write_bitstream cmod_s7_canfd.bit
 # Emit a compact record alongside the reports so the Ubuntu team can match
 # the physical test to the exact file selected for programming.
 set bit_sha [lindex [exec sha256sum cmod_s7_canfd.bit] 0]
 set stamp [clock format [clock seconds] -gmt 1 -format "%Y-%m-%dT%H:%M:%SZ"]
 set record [open routed.json w]
-puts $record [format {{"schema":"canfd-route-v1","finished_utc":"%s","part":"xc7s25csga225-1","vivado":"%s","checkout":"%s","source_state":"%s","setup_slack_ns":%.3f,"hold_slack_ns":%.3f,"bitstream_sha256":"%s"}} \
-    $stamp [version -short] $revision $source_state $slack(max) $slack(min) $bit_sha]
+puts $record [format {{"schema":"canfd-route-v1","finished_utc":"%s","part":"xc7s25csga225-1","vivado":"%s","checkout":"%s","source_state":"%s","setup_slack_ns":%.3f,"hold_slack_ns":%.3f,"image_id":"%s","bitstream_sha256":"%s"}} \
+    $stamp [version -short] $revision $source_state $slack(max) $slack(min) $image_id $bit_sha]
 close $record
 puts "Inspect timing.rpt, check_timing.rpt, utilization.rpt, route.rpt, and drc.rpt before bench use."

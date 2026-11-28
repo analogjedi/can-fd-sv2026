@@ -23,7 +23,7 @@ module tb_bench_bridge;
         .tx_valid, .tx_ready, .tx_id, .tx_ide, .tx_fdf, .tx_brs, .tx_rtr, .tx_dlc, .tx_data,
         .tx_done(1'b0), .rx_valid, .rx_ready, .rx_id(29'h1abcde), .rx_ide(1'b1), .rx_fdf(1'b1),
         .rx_brs(1'b1), .rx_rtr(1'b0), .rx_esi(1'b1), .rx_dlc(4'd15), .rx_data({64{8'hbe}}),
-        .tx_error_count(9'd256), .rx_error_count(8'd17),
+        .image_id(32'h8306ca1f), .tx_error_count(9'd256), .rx_error_count(8'd17),
         .bus_off(1'b0), .error_passive(1'b0), .rx_overrun(1'b0), .error_event(1'b0)
     );
     always @(posedge clk) begin
@@ -110,7 +110,9 @@ module tb_bench_bridge;
         cmd[1]=0;
         run_packet(0,0);
         if ({rep[10],rep[9]} !== 16'd256 || rep[11] !== 17) $fatal(1,"error counters");
-        $display("PASS Cmod USB UART bridge and frame mailbox");
+        if ({rep[12],rep[13],rep[14],rep[15]} !== 32'h1fca0683)
+            $fatal(1,"STATUS image identifier byte order");
+        $display("PASS Cmod USB UART bridge, image identifier and frame mailbox");
         $finish;
     end
     initial #1000000 $fatal(1,"timeout");

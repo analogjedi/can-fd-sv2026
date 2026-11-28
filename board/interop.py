@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 import socket
 import struct
 import subprocess
@@ -96,7 +97,7 @@ class Board:
         reply = self.request("status")
         names = ("bus_off", "error_passive", "error_seen", "rx_overrun", "tx_ready", "rx_pending", "tx_done_seen")
         status = {name: bool(reply[2] & (1 << bit)) for bit, name in enumerate(names)}
-        status.update(tec=int.from_bytes(reply[9:11], "little"), rec=reply[11])
+        status.update(tec=int.from_bytes(reply[9:11], "little"), rec=reply[11], image_id=bench.status_image_id(reply))
         return status
 
     def send(self, frame):
@@ -133,7 +134,7 @@ class Peer:
     def expect_quiet(self, timeout):
         try:
             frame = self.receive(timeout)
-        except TimeoutError:
+        except (socket.timeout, TimeoutError):
             return
         raise RuntimeError(f"unexpected extra bus frame: {record(frame)}")
 
@@ -205,9 +206,34 @@ def wait_mailbox(board):
     raise TimeoutError("FPGA RX mailbox remained empty")
 
 
-def exercise(board, peer, report, checkpoint=None):
+def routed_image_id(path, bitstream_sha256):
+    route = json.loads(path.read_text(encoding="utf8"))
+    if (not isinstance(route, dict) or route.get("schema") != "canfd-route-v1" or
+            route.get("part") != "xc7s25csga225-1"):
+        raise ValueError(f"Invalid Cmod S7 routed report: {path}")
+    if route.get("bitstream_sha256") != bitstream_sha256:
+        raise ValueError("The bitstream file and routed report have different SHA-256 hashes")
+    if "image_id" not in route:  # Earlier builds have only the bitstream digest.
+        return None
+    tag = route["image_id"]
+    if not isinstance(tag, str) or not re.fullmatch(r"[0-9a-f]{8}", tag) or tag == "00000000":
+        raise ValueError(f"Invalid FPGA image ID in {path}")
+    return tag
+
+
+def check_image_id(status, expected):
+    observed = status.get("image_id")
+    if observed != expected:
+        raise RuntimeError(f"FPGA STATUS image ID {observed!r} differs from expected {expected!r}")
+
+
+def exercise(board, peer, report, checkpoint=None, expected_image_id=None):
     report["status_before"] = board.status()
     check_idle(report["status_before"])
+    # Older images return zero in these reserved STATUS bytes. Without a
+    # tagged manifest we can still detect a change of image during the run.
+    live_id = report["status_before"].get("image_id")
+    check_image_id(report["status_before"], expected_image_id or live_id)
     peer.expect_quiet(QUIET)
     for frame in cases():
         for direction in ("fpga_to_peer", "peer_to_fpga"):
@@ -226,6 +252,7 @@ def exercise(board, peer, report, checkpoint=None):
             peer.expect_quiet(QUIET)
             row["status"] = board.status()
             check_idle(row["status"])
+            check_image_id(row["status"], live_id)
             if direction == "fpga_to_peer" and not row["status"]["tx_done_seen"]:
                 raise RuntimeError("FPGA TX completion was not observed")
             row["passed"] = True
@@ -233,6 +260,7 @@ def exercise(board, peer, report, checkpoint=None):
                 checkpoint()
     report["status_after"] = board.status()
     check_idle(report["status_after"])
+    check_image_id(report["status_after"], live_id)
 
 
 def check_link_deltas(before, after):
@@ -248,6 +276,13 @@ def check_link_deltas(before, after):
             if old != new:
                 raise RuntimeError(f"peer {direction} {key} changed from {old} to {new}")
 
+    old_xstats = before.get("linkinfo", {}).get("info_xstats", {})
+    new_xstats = after.get("linkinfo", {}).get("info_xstats", {})
+    for key in ("restarts", "bus_error", "arbitration_lost", "error_warning", "error_passive", "bus_off"):
+        old, new = old_xstats.get(key), new_xstats.get(key)
+        if old != new:
+            raise RuntimeError(f"peer CAN {key} changed from {old} to {new}")
+
 
 def utc():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -259,6 +294,7 @@ def main():
                             ("peer", "peer controller/adapter model and serial"), ("transceiver", "FPGA transceiver model")):
         parser.add_argument("--" + name, required=True, help=help_text)
     parser.add_argument("--bitstream", required=True, type=Path, help="file the operator programmed into the Cmod")
+    parser.add_argument("--routed", type=Path, help="Vivado routed.json, defaults to the file beside the bitstream")
     parser.add_argument("--output", required=True, type=Path, help="new JSON evidence file")
     args = parser.parse_args()
     report = dict(schema="canfd-interop-v1", result="running", started_utc=utc(),
@@ -283,12 +319,20 @@ def main():
             if not args.bitstream.stat().st_size:
                 raise ValueError("empty bitstream file")
             report["bitstream"]["sha256"] = digest.hexdigest()
+            expected_id = None
+            manifest = args.routed if args.routed is not None else args.bitstream.with_name("routed.json")
+            if args.routed is not None or manifest.exists():
+                expected_id = routed_image_id(manifest, digest.hexdigest())
+                report["bitstream"]["routed_report"] = str(manifest.resolve())
+                report["bitstream"]["route_image_id"] = expected_id
             report["link_before"] = read_link(args.iface)
             validate_link(report["link_before"])
             with open_peer(args.iface) as sock, bench.port(args.tty) as serial:
                 board = Board(serial)
                 try:
-                    exercise(board, Peer(sock), report, save)
+                    exercise(board, Peer(sock), report, save, expected_image_id=expected_id)
+                    if expected_id is not None:
+                        report["bitstream"]["identity_source"] = "routed SHA-256 and FPGA UART image ID"
                 except (OSError, ValueError, RuntimeError, termios.error, KeyboardInterrupt):
                     # Read-only final snapshot also records the TEC/REC of a failed test.
                     try:

@@ -2,6 +2,7 @@
 // Requests are serialized: the host waits for a complete reply before the next command.
 module bench_bridge #(parameter integer TIMEOUT_CLOCKS = 480000) (
     input logic clk, rst,
+    input logic [31:0] image_id,
     input logic byte_valid, byte_error,
     input logic [7:0] in_byte,
     output logic send_valid,
@@ -124,6 +125,7 @@ module bench_bridge #(parameter integer TIMEOUT_CLOCKS = 480000) (
                             reply_data[7:0] <= tx_error_count[7:0];
                             reply_data[15:8] <= {7'b0, tx_error_count[8]};
                             reply_data[23:16] <= rx_error_count;
+                            reply_data[55:24] <= image_id; // UART bytes 12..15, least significant first
                         end
                         SEND: begin
                             if (!valid_tx_fields) result <= BAD_REQUEST;
