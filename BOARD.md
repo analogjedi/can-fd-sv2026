@@ -59,6 +59,21 @@ python3 board/bench.py /dev/ttyUSB1 receive
 
 Expect extended ID 0x18DA0012, FD+BRS, DLC 9, and payload bytes 01 through 0C. The UART is 115200 baud, 8-N-1, and intended for paced bench traffic. Drain the RX mailbox between test cases. Repeat in both directions with classical frames, FD without BRS, both identifier widths, and the 16/20/64-byte boundaries. Record the bitstream revision, transceiver model, timing report, peer captures, and FPGA status. The two example IDs and payloads are bench data. Use the motor vendor's frame definitions and test limits when integrating the actuator.
 
+## Automated two-node evidence
+
+On the isolated bench described above, program the Cmod with the routed bitstream and configure the physical SocketCAN adapter. Reset the FPGA with BTN0 to clear sticky errors, wait for the bus to settle, and stop other frame generators. Run this command from the repository root with the actual device names and models:
+
+```sh
+python3 board/interop.py --tty /dev/ttyUSB1 --iface can0 \
+  --peer 'adapter model and serial' --transceiver 'FPGA transceiver model' \
+  --bitstream build/canfd-cmod/cmod_s7_canfd.bit \
+  --output build/canfd-cmod/physical-results.json
+```
+
+The runner sends 28 frames in each direction. Both identifier widths use Classical payload lengths 0 and 8 and FD lengths 0, 8, 12, 16, 20 and 64 with BRS on and off. Each case compares the received ID, format, BRS, length and bytes. The runner records mailbox status, error counters, peer link details, the operator-supplied hardware identities and the bitstream file SHA-256. A mismatch or timeout stops transmission and leaves a partial report. Use a new output filename for another run. The FPGA image identity depends on which file the operator programmed.
+
+After a successful Vivado build, `routed.json` sits beside the bitstream. It records the target, Vivado version, checkout, routed slacks and file digest. In `dashboard.html`, select this JSON and the bench JSON together. The dashboard associates the 56 exchanges with the routed file when their hashes match. Reports are read locally for the current page view. Preserve both JSON files with the timing and utilization reports for handoff.
+
 ## UART interface
 
 The bundled `bench.py` needs Python 3 on Linux or macOS. Run `send --help` for extended identifiers, FD, BRS, and classical remote requests. Payloads use hexadecimal bytes in wire order. Each transaction consists of one 74-byte request and one 74-byte response. Allow only one host command at a time.

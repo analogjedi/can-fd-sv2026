@@ -4,11 +4,11 @@ An original single-clock RTL controller for Classical CAN and ISO CAN FD, with a
 
 ## Ubuntu handoff
 
-1. Clone the dedicated CAN FD repository and open it in the Ubuntu Codex session. Use the same commit that produced the Mac handoff. Run `git rev-parse HEAD` and record the Vivado version with the implementation results.
+1. From the Ubuntu development directory, run `git clone git@github.com:analogjedi/can-fd-sv2026.git CAN_FD` and open `CAN_FD` in Codex. Use the same commit that produced the Mac handoff. Run `git rev-parse HEAD` and record the Vivado version with the implementation results.
 2. Run `make test` with Python 3, Icarus Verilog and vvp on PATH. Each simulation runs sequentially, uses a temporary directory and has a timeout. The runner refreshes `test-results.js`. Open `dashboard.html` directly in a browser and refresh after each milestone.
 3. Follow [BOARD.md](BOARD.md) to run `board/build.tcl` in Vivado with Spartan-7 device support. Inspect utilization, clock constraints, setup/hold slack, DRC and route status. Fix and retest any implementation failures. The primitive models in the simulation suite serve only the digital integration check.
-4. Record the routed build results in the dashboard with the tested Git revision. With an external FD transceiver and independent, active CAN FD controller attached, run the two-node acceptance sequence in BOARD.md at 500 kbit/s nominal and 2 Mbit/s data. Collect captures in each direction and read the FPGA counters after each case.
-5. Update the coverage rows and milestone history with the actual bench evidence. Motor commands require the selected drive's identifier, payload format, units, enable and stop behavior. The supplied host tool sends an individual user-selected frame. There are no assigned motion commands.
+4. Record the routed build results in the dashboard with the tested Git revision. With an external FD transceiver and independent, active CAN FD controller attached, run the two-node acceptance sequence in BOARD.md at 500 kbit/s nominal and 2 Mbit/s data. Run the automated 56-exchange test in BOARD.md and retain its per-frame observations and error counters.
+5. Select the resulting routed and physical JSON reports together in the dashboard to review the tested bitstream. Update the milestone history with the hardware revision and bench findings. Motor commands require the selected drive's identifier, payload format, units, enable and stop behavior. The supplied host tool sends an individual user-selected frame. There are no assigned motion commands.
 
 ## Core integration
 

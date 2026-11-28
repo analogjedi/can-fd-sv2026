@@ -5,6 +5,13 @@ if {[file exists cmod_s7_canfd.bit]} {
 }
 set board_dir [file dirname [file normalize [info script]]]
 set rtl_dir [file join $board_dir .. rtl]
+set revision unknown
+set source_state unknown
+if {![catch {exec git -C $board_dir rev-parse HEAD} current_revision]} {
+    set revision $current_revision
+    set modified [exec git -C [file join $board_dir ..] status --porcelain -- rtl board]
+    set source_state [expr {$modified eq "" ? "clean" : "modified"}]
+}
 set_param general.maxThreads 1
 read_verilog -sv [lsort [glob [file join $rtl_dir *.sv]]]
 read_verilog -sv [list [file join $board_dir uart_8n1.sv] [file join $board_dir bench_bridge.sv] [file join $board_dir cmod_s7_canfd.sv]]
@@ -34,10 +41,21 @@ report_utilization -file utilization.rpt
 report_drc -file drc.rpt
 check_timing -verbose -file check_timing.rpt
 foreach delay_type {max min} {
-    set path [get_timing_paths -delay_type $delay_type -max_paths 1]
-    if {![llength $path] || [get_property SLACK $path] < 0} {
+    set path [get_timing_paths -delay_type $delay_type -max_paths 1 -no_report_unconstrained]
+    if {![llength $path]} {error "No constrained $delay_type timing path"}
+    set slack($delay_type) [get_property SLACK $path]
+    if {![string is double -strict $slack($delay_type)] ||
+        !($slack($delay_type) >= 0 && $slack($delay_type) < Inf)} {
         error "Routed $delay_type timing failed or has no constrained paths. See timing.rpt."
     }
 }
 write_bitstream cmod_s7_canfd.bit
+# Emit a compact record alongside the reports so the Ubuntu team can match
+# the physical test to the exact file selected for programming.
+set bit_sha [lindex [exec sha256sum cmod_s7_canfd.bit] 0]
+set stamp [clock format [clock seconds] -gmt 1 -format "%Y-%m-%dT%H:%M:%SZ"]
+set record [open routed.json w]
+puts $record [format {{"schema":"canfd-route-v1","finished_utc":"%s","part":"xc7s25csga225-1","vivado":"%s","checkout":"%s","source_state":"%s","setup_slack_ns":%.3f,"hold_slack_ns":%.3f,"bitstream_sha256":"%s"}} \
+    $stamp [version -short] $revision $source_state $slack(max) $slack(min) $bit_sha]
+close $record
 puts "Inspect timing.rpt, check_timing.rpt, utilization.rpt, route.rpt, and drc.rpt before bench use."

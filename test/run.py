@@ -13,7 +13,9 @@ RTL = sorted((ROOT / "rtl").glob("*.sv"))
 BRIDGE = [ROOT / "board" / f for f in ("uart_8n1.sv", "bench_bridge.sv", "tb_bench_bridge.sv")]
 SUITES = {
     "wire": ("tb_wire_vectors", RTL, "test/tb_wire_vectors.sv"),
-    "parser": None,
+    "parser": "test/test_rx.py",
+    "bench_client": "test/test_interop.py",
+    "ack_window": ("tb_ack_window", RTL, "test/tb_ack_window.sv"),
     "bus": ("test_bus", RTL, "test/test_bus.sv"),
     "long_loop": ("test_bus", RTL, "test/test_bus.sv"),
     "uncompensated": ("test_bus", RTL, "test/test_bus.sv"),
@@ -36,8 +38,8 @@ PARAMETERS = {
 
 
 def run_suite(name, suite, directory):
-    if suite is None:
-        commands = [[sys.executable, ROOT / "test/test_rx.py"]]
+    if isinstance(suite, str):
+        commands = [[sys.executable, "-B", ROOT / suite]]
     else:
         top, sources, bench = suite
         out = directory / top
@@ -55,6 +57,8 @@ def run_suite(name, suite, directory):
             print(output, file=sys.stderr)
             return {"status": "Failed", "output": output[-1200:]}
     lines = [line for line in output.splitlines() if "PASS" in line.upper()]
+    if name == "bench_client" and "OK" in output.splitlines():
+        lines = ["PASS offline SocketCAN client and synthetic peer checks"]
     if not lines:
         raise ValueError(f"{name} ended without a passing check: {output}")
     print("\n".join(lines))
