@@ -1,6 +1,6 @@
 window.canfdResults = {
-  "utc": "2026-11-28T14:51:41+00:00",
-  "fingerprint": "d12ab2f90548516c1a0451ecaeac9e60be9d0f4eaf2dd19b74528401d751d106",
+  "utc": "2026-11-28T14:53:48+00:00",
+  "fingerprint": "17bfbbd9ac495fb215b406bc5f403f9a4e2396ccd8673158fda589e64f9c63ae",
   "suites": {
     "wire": {
       "status": "Passed",
@@ -14,14 +14,14 @@ window.canfdResults = {
       "evidence": [
         "PASS RX parser: 202 bitstream vectors"
       ],
-      "seconds": 0.19
+      "seconds": 0.2
     },
     "bus": {
       "status": "Passed",
       "evidence": [
         "PASS two-node arbitration/retry, 64-byte BRS, offset clocks, RX overrun and extended remote frame (TXD delay 42 ns)"
       ],
-      "seconds": 0.5
+      "seconds": 0.51
     },
     "long_loop": {
       "status": "Passed",
@@ -44,7 +44,7 @@ window.canfdResults = {
         "PASS successful retry, passive bit faults to bus off, 128x11 recovery and new TX",
         "PASS FD=1 external bad CRC suppresses ACK, exact active flag and valid recovery"
       ],
-      "seconds": 0.29
+      "seconds": 0.3
     },
     "confinement": {
       "status": "Passed",
@@ -53,7 +53,7 @@ window.canfdResults = {
         "PASS successful retry, passive bit faults to bus off, 128x11 recovery and new TX",
         "PASS FD=0 external bad CRC suppresses ACK, exact active flag and valid recovery"
       ],
-      "seconds": 0.26
+      "seconds": 0.27
     },
     "edges": {
       "status": "Passed",
@@ -74,7 +74,7 @@ window.canfdResults = {
       "evidence": [
         "PASS actual Cmod top, 115200-baud UART and two-node CAN FD in both directions; LEDs and reset TXD release"
       ],
-      "seconds": 9.89
+      "seconds": 9.92
     },
     "tdc": {
       "status": "Passed",

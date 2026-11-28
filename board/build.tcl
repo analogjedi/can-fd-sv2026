@@ -15,7 +15,7 @@ synth_design -part xc7s25csga225-1 -top cmod_s7_canfd
 # stage paths remain timed for metastability resolution.
 foreach async_input {reset_button uart_rx can_rx} {
     set origin [get_ports $async_input]
-    set endpoints [all_fanout -flat -endpoints_only -from $origin]
+    set endpoints [all_fanout -flat -endpoints_only $origin]
     if {![llength $endpoints]} {error "Missing synchronizer endpoint for $async_input"}
     foreach pin $endpoints {
         set sink [get_cells -quiet -of_objects $pin]
