@@ -21,10 +21,14 @@ SUITES = {
     "uncompensated": ("test_bus", RTL, "test/test_bus.sv"),
     "confinement_fd": ("tb_confinement", RTL, "test/tb_confinement.sv"),
     "confinement": ("tb_confinement", RTL, "test/tb_confinement.sv"),
+    "arbitration": ("tb_arbitration", RTL, "test/tb_arbitration.sv"),
+    "overload": ("tb_overload", RTL, "test/tb_overload.sv"),
+    "passive": ("tb_passive", RTL, "test/tb_passive.sv"),
     "edges": ("tb_edges", RTL, "test/tb_edges.sv"),
     "timing": ("tb_canfd_timing", RTL, "test/tb_canfd_timing.sv"),
     "board": ("tb_cmod_end_to_end", RTL + BRIDGE[:2] + [ROOT / "board/cmod_s7_canfd.sv"],
               "test/tb_cmod_end_to_end.sv"),
+    "tdc_cutoff": ("tb_tdc_cutoff", RTL, "test/tb_tdc_cutoff.sv"),
     "tdc": ("tb_canfd_tdc", RTL, "test/tb_canfd_tdc.sv"),
     "uart": ("tb_bench_bridge", BRIDGE, None),
 }
@@ -56,7 +60,10 @@ def run_suite(name, suite, directory):
         if result.returncode:
             print(output, file=sys.stderr)
             return {"status": "Failed", "output": output[-1200:]}
-    lines = [line for line in output.splitlines() if "PASS" in line.upper()]
+    # Icarus prints the source path at $finish, including names such as
+    # tb_passive.sv. Require a result marker from the test itself.
+    lines = [line for line in output.splitlines()
+             if line == "PASS" or line.startswith(("PASS ", "PASS:"))]
     if name == "bench_client" and "OK" in output.splitlines():
         lines = ["PASS offline SocketCAN client and synthetic peer checks"]
     if not lines:

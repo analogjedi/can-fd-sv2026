@@ -256,7 +256,13 @@ module canfd_core #(
                 end
                 INTERMISSION: if (sample) begin
                     if (third_intermission) begin
-                        if (bus_bit) mode<=IDLE; else mode<=FRAME;
+                        if (bus_bit) mode<=IDLE;
+                        else begin
+                            // A SOF here consumes the third intermission bit.
+                            // Receiving this frame ends any previous TX suspend.
+                            mode<=FRAME;
+                            suspend_bits<=0;
+                        end
                         waiting_sof<=0; sender<=join_early_sof; suppress_delivery<=join_early_sof;
                         late_ack<=0; ack_seen<=0; ack_extension<=0;
                         count<=0;
