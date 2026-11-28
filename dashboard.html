@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAN FD · Engineering status</title>
+<style>
+:root{color-scheme:light;--ink:#142c32;--accent:#006b55;--line:#c3d0cb;--muted:#405b59}*{box-sizing:border-box}body{background:#f4f7f4;color:var(--ink);margin:0;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1140px;margin:auto;padding:clamp(20px,5vw,76px)}header{border-top:5px solid var(--accent);padding:26px 0 12px}h1{font-size:clamp(36px,7vw,76px);line-height:1;letter-spacing:-.065em;margin:12px 0 24px}
+header p,small,th{color:var(--muted)}h2{letter-spacing:-.04em;margin:32px 0 8px}p{max-width:78ch}a{color:var(--accent)}nav{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}select{padding:8px;background:white;border:1px solid var(--line);border-radius:4px;font:inherit}
+table{border-collapse:collapse;width:100%}td,th{padding:12px 8px 12px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}th{font-size:13px}td:first-child{font-weight:650}td[data-stage="Failed"]{color:#9d302c}td:nth-child(2){white-space:nowrap;color:var(--accent);font:600 14px/1.6 ui-monospace,monospace}.scroll{overflow-x:auto}footer{margin-top:36px;border-top:2px solid var(--ink);padding-top:12px}
+@media(max-width:600px){td,th{padding:8px 5px;font-size:14px}td:nth-child(2){white-space:normal;font-size:12px}}@media print{nav{display:none}}
+</style><main><header><small>DIGILENT CMOD S7-25 &nbsp; / &nbsp; SYSTEMVERILOG</small><h1>CAN FD controller</h1>
+<p id="summary">Routed FPGA timing and hardware interoperability are pending. The current bench profile uses 500 kbit/s arbitration and 2 Mbit/s data.</p></header>
+<h2>Requirements coverage</h2><p id="totals"></p><nav><label for="stage">Evidence stage</label><select id="stage"><option>All stages</option></select><small id="count" aria-live="polite"></small></nav>
+<div class="scroll"><table><thead><tr><th>Requirement</th><th>Stage</th><th>Evidence or next check</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h2>Simulation evidence</h2><small id="stamp"></small><ul id="suites"></ul><h2>Milestones</h2><ol id="history"><li>2026-11-28 · Standalone project initialized. Mac simulations use one job. Vivado runs on Ubuntu.</li><li>Original TX and RX checked against independent serialized frames. Two-node bus and fault injection regressions added.</li><li>Cmod S7 constraints, USB UART client and Ubuntu build script prepared. Bench hardware selection pending.</li></ol>
+<footer><small>Scope covers the controller, FPGA bench interface and generic frame exchange. Motor commands depend on the selected drive.</small></footer>
+</main><script src="test-results.js"></script><script>
+const coverage = [
+  ["Classical and FD transmit", "96 independent serialized frames", "test/tb_wire_vectors.sv", ["wire"]],
+  ["Classical and FD receive", "All DLCs and injected CRC, stuffing and EOF faults", "test/test_rx.py", ["wire", "parser"]],
+  ["Bit timing and synchronization", "Early/late edges, jump width and BRS transitions", "test/tb_canfd_timing.sv", ["timing", "bus"]],
+  ["Transmitter delay compensation", "Measured loop delay, delayed bit monitoring and uncompensated control", "test/tb_canfd_tdc.sv", ["tdc", "long_loop", "uncompensated"]],
+  ["Arbitration and retransmission", "Simultaneous TX, arbitration loss, priority and automatic retry", "test/test_bus.sv", ["bus", "edges"]],
+  ["Fault confinement and recovery", "Passive ACK exception, forced bit errors and bus-off recovery in both formats", "test/tb_confinement.sv", ["confinement", "confinement_fd", "edges"]],
+  ["RX mailbox and backpressure", "Overrun preserves the unread frame and bus acknowledgment", "test/test_bus.sv", ["bus"]],
+  ["Cmod USB UART interface", "64-byte UART requests and replies, busy and CRC rejection", "board/tb_bench_bridge.sv", ["uart"]],
+  ["Cmod board integration", "Actual top-level RTL exchanges frames over UART and CAN with modeled clock primitives", "test/tb_cmod_end_to_end.sv", ["board"]],
+  ["ISO conformance", "Review against the normative specification and run independent conformance tests."],
+  ["FPGA timing and fit", "Record routed setup/hold slack, resource counts, DRC and bitstream revision on Ubuntu.", "board/build.tcl"],
+  ["Physical CAN FD interoperability", "Exchange Classical and FD frames in both directions on a terminated two-node bus.", "BOARD.md"],
+  ["Motor-drive command exchange", "Select a drive and confirm command mapping and bench limits."]
+];
+const report = window.canfdResults;
+function stageFor(tests) {
+  if (!tests) return "Pending";
+  const states = tests.map(key => report?.suites[key]?.status);
+  if (states.includes("Failed")) return "Failed";
+  return states.every(state => state === "Passed") ? "Simulated" : "Implemented";
+}
+const records = coverage.map(([requirement, note, path, tests]) => ({
+  requirement, note, path, stage: stageFor(tests)
+}));
+const byId = id => document.getElementById(id);
+const stages = [...new Set(records.map(record => record.stage))];
+byId("totals").textContent = stages.map(stage =>
+  records.filter(record => record.stage === stage).length + " " + stage.toLowerCase()
+).join("  ·  ");
+byId("stamp").textContent = report
+  ? "Last run " + report.utc + " · Source fingerprint " + report.fingerprint.slice(0, 12)
+  : "Awaiting a local test run";
+for (const [name, result] of Object.entries(report?.suites || {})) {
+  const item = document.createElement("li");
+  item.textContent = name + " · " + result.status + " · " +
+    (result.evidence?.join(" / ") || result.output);
+  byId("suites").append(item);
+}
+const select = byId("stage");
+for (const stage of stages) select.add(new Option(stage));
+function render() {
+  const rows = byId("rows");
+  rows.replaceChildren();
+  for (const record of records) {
+    if (select.selectedIndex && record.stage !== select.value) continue;
+    const row = rows.insertRow();
+    row.insertCell().textContent = record.requirement;
+    const status = row.insertCell();
+    status.dataset.stage = record.stage;
+    status.textContent = record.stage;
+    const cell = row.insertCell();
+    if (record.path) {
+      const link = document.createElement("a");
+      link.href = record.path;
+      link.textContent = record.note;
+      cell.append(link);
+    } else cell.textContent = record.note;
+  }
+  byId("count").textContent = rows.rows.length + " of " + records.length + " requirements shown";
+}
+select.onchange = render;
+render();
+</script></html>
